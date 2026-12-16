@@ -117,8 +117,8 @@
             "dhipEvents": {
               "title": "Binary event stream (port 5000)",
               "type": "boolean",
-              "default": true,
-              "description": "Also subscribe on the VTO private protocol (TCP 5000, eventManager.attach). This is how CallNoAnswered is delivered when the HTTP event stream misses it. Duplicate events from both streams are ignored."
+              "default": false,
+              "description": "Off by default. Also subscribe on TCP 5000 (eventManager.attach) for the same CallNoAnswered events. Duplicate events from both streams are ignored."
             },
             "enableMotionDetect": {
               "title": "Enable VTO MotionDetect on start",

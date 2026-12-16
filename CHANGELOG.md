@@ -4,7 +4,7 @@
 
 - Doorbell events also arrive on the VTO private protocol: TCP port 5000, `eventManager.attach` with `CallNoAnswered` (same path as DahuaDoorbell2MQTT)
 - HTTP CGI event stream stays. The same call from both streams is counted once
-- Advanced option `dhipEvents` (default on) turns the binary stream off
+- Advanced option `dhipEvents` (default off) turns the binary stream on
 
 ---
 

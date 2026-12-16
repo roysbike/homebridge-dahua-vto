@@ -46,7 +46,7 @@ function normalizeDeviceConfig(raw) {
       doorChannel,
       unlockSeconds,
       eventCodes: raw.eventCodes || "All",
-      dhipEvents: raw.dhipEvents !== false,
+      dhipEvents: raw.dhipEvents === true,
       dhipPort: Number(raw.dhipPort || 5000) || 5000,
       debug,
       // AlarmLocal index for exit button (VTO2111D / VTO2211G log: index=3)
