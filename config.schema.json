@@ -2,7 +2,7 @@
   "pluginAlias": "DahuaVTO",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Dahua / Amcrest-compatible VTO door stations (CGI). **Tested:** DHI-VTO2211G-WP, VTO2111D-P-S2. **Expected:** VTO1201G and similar models with the same CGI API.\n\nEnable **Debug** when testing another model, then open a [GitHub issue](https://github.com/roysbike/homebridge-dahua-vto/issues) with the logs.",
+  "headerDisplay": "Dahua VTO door station for Homebridge 2. Enter the name, IP and password. Camera, lock, doorbell, door contact, silent mode, lights and volume use working defaults. Open **Advanced** only to change them.\n\n**Tested:** VTO2111D-P-S2, DHI-VTO2211G-WP.",
   "footerDisplay": "Issues & model reports: https://github.com/roysbike/homebridge-dahua-vto/issues",
   "schema": {
     "type": "object",
@@ -210,5 +210,98 @@
         }
       }
     }
-  }
+  },
+  "layout": [
+    {
+      "key": "cameras",
+      "type": "tabarray",
+      "title": "{{ value.name || 'Door station' }}",
+      "expandable": true,
+      "expanded": true,
+      "items": [
+        "cameras[].name",
+        "cameras[].host",
+        "cameras[].username",
+        "cameras[].password",
+        {
+          "key": "cameras[]",
+          "type": "section",
+          "title": "Advanced",
+          "expandable": true,
+          "expanded": false,
+          "items": [
+            {
+              "key": "cameras[]",
+              "type": "section",
+              "title": "Video",
+              "expandable": true,
+              "expanded": false,
+              "items": [
+                "cameras[].twoWayAudio",
+                "cameras[].hksv",
+                "cameras[].ffmpegPath",
+                "cameras[].rtspSubtype",
+                "cameras[].rtspUrl",
+                "cameras[].ssl"
+              ]
+            },
+            {
+              "key": "cameras[]",
+              "type": "section",
+              "title": "Door and sensors",
+              "expandable": true,
+              "expanded": false,
+              "items": [
+                "cameras[].doorChannel",
+                "cameras[].unlockSeconds",
+                "cameras[].doorSensor",
+                "cameras[].cardSensor",
+                "cameras[].exitSensor",
+                "cameras[].exitAlarmIndex",
+                "cameras[].sensorPulseMs",
+                "cameras[].statusPollMs",
+                "cameras[].enableMotionDetect",
+                "cameras[].motionTimeoutMs"
+              ]
+            },
+            {
+              "key": "cameras[]",
+              "type": "section",
+              "title": "Silent, lights and volume",
+              "expandable": true,
+              "expanded": false,
+              "items": [
+                "cameras[].silentSwitch",
+                "cameras[].nameplateLight",
+                "cameras[].irLight",
+                "cameras[].volumeControl"
+              ]
+            },
+            {
+              "key": "cameras[]",
+              "type": "section",
+              "title": "Identity",
+              "expandable": true,
+              "expanded": false,
+              "items": [
+                "cameras[].accessoryId",
+                "cameras[].manufacturer",
+                "cameras[].model",
+                "cameras[].serialNumber",
+                "cameras[].firmware"
+              ]
+            },
+            "cameras[].debug"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "title": "Advanced",
+      "expandable": true,
+      "expanded": false,
+      "items": ["name", "debug"]
+    }
+  ]
 }

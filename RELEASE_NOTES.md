@@ -1,8 +1,11 @@
-# homebridge-dahua-vto v1.0.11
+# homebridge-dahua-vto v1.0.12
 
 Homebridge plugin for **Dahua / Amcrest-compatible VTO** door stations.
 
 ## What's new
+
+### 1.0.12
+- Simpler Homebridge 2 settings: only name, IP and password up front. Other options stay under Advanced.
 
 ### 1.0.11
 - Door contact and live lock state from the VTO

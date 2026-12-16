@@ -25,7 +25,7 @@ Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platfo
 
 ## Requirements
 
-- [Homebridge](https://homebridge.io/) `^1.8` / `^2`
+- [Homebridge](https://homebridge.io/) **2** (`^1.8` still accepted)
 - Node.js **22.12+** / **24** / **26** (Homebridge v2; Node 20 is not supported)
 - **ffmpeg with `libfdk_aac`** for talkback — recommended: [ffmpeg-for-homebridge](https://github.com/homebridge/ffmpeg-for-homebridge)
 - LAN access to the VTO (HTTP CGI + RTSP)
@@ -48,24 +48,20 @@ Restart Homebridge, then configure the platform in the UI (or `config.json`). Th
     {
       "platform": "DahuaVTO",
       "name": "Dahua VTO",
-      "debug": false,
       "cameras": [
         {
           "name": "Front Door",
           "host": "192.168.1.30",
           "username": "admin",
-          "password": "YOUR_PASSWORD",
-          "doorChannel": 1,
-          "unlockSeconds": 5,
-          "twoWayAudio": true,
-          "hksv": false,
-          "ffmpegPath": "/usr/local/bin/ffmpeg"
+          "password": "YOUR_PASSWORD"
         }
       ]
     }
   ]
 }
 ```
+
+That is the whole setup. Two-way audio, the door contact, silent mode, lights and volume are on by default. HKSV stays off until you turn it on under **Advanced**.
 
 ### Options
 

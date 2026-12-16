@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.12] — 2026-12-17
+
+- Settings form for Homebridge 2: name, IP, username and password on the main screen
+- Everything else is under collapsed **Advanced** (video, door, sensors, lights, identity, debug)
+- Existing configs keep working; defaults are unchanged
+
+---
+
 ## [1.0.11] — 2026-12-17
 
 - Door contact from `accessControl.cgi?action=getDoorStatus` (stays open while the door is open)
