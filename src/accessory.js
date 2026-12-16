@@ -53,7 +53,15 @@ function normalizeDeviceConfig(raw) {
     sensors: {
       card: raw.cardSensor !== false,
       exit: raw.exitSensor !== false,
+      door: raw.doorSensor !== false,
       pulseMs: Number(raw.sensorPulseMs || 3000),
+      pollMs: Math.max(1000, Number(raw.statusPollMs || 3000) || 3000),
+    },
+    controls: {
+      silent: raw.silentSwitch !== false,
+      nameplate: raw.nameplateLight !== false,
+      irLight: raw.irLight !== false,
+      volume: raw.volumeControl !== false,
     },
     // Ensure VTO MotionDetect is on at plugin start (for walk-by / HKSV)
     enableMotionDetect: raw.enableMotionDetect !== false,
@@ -108,6 +116,18 @@ class DahuaVtoAccessory {
     this._lastDoorbellAt = 0;
     this._lastCardAt = 0;
     this._lastExitAt = 0;
+    this._stopped = false;
+    this._polling = false;
+    this._doorOpen = null;
+    this._silent = false;
+    this._nameplateOn = false;
+    this._irOn = true;
+    this._irBrightness = 60;
+    this._micVolume = 50;
+    this._speakerVolume = 50;
+    // Ignore a stale Close from getLockStatus right after we command an unlock.
+    this._ignoreLockCloseUntil = 0;
+    this._deviceLockOpen = false;
 
     this.dahua = new DahuaClient(this.config.dahua, this.log);
     this.delegate = new VtoCameraDelegate({
@@ -141,6 +161,7 @@ class DahuaVtoAccessory {
 
     this._setupLock();
     this._setupSensors();
+    this._setupControls();
     this._wireEvents();
 
     // Fetch real Manufacturer / Model / Serial / Firmware from VTO ASAP
@@ -158,6 +179,8 @@ class DahuaVtoAccessory {
           } catch (err) {
             this.log.error(`Event stream start failed: ${err.message}`);
           }
+          this._startStatusPoll();
+          this._refreshControls().catch((err) => this.log.debug(`Controls: ${err.message}`));
         });
     }, 1500);
 
@@ -165,7 +188,10 @@ class DahuaVtoAccessory {
       `Ready @ ${this.config.dahua.host} ` +
         `(model=${this.config.model}, twoWay=${this.config.twoWayAudio}, ` +
         `hksv=${this.config.hksv.enabled}, card=${this.config.sensors.card}, ` +
-        `exit=${this.config.sensors.exit}, debug=${this.config.debug})`
+        `exit=${this.config.sensors.exit}, door=${this.config.sensors.door}, ` +
+        `silent=${this.config.controls.silent}, nameplate=${this.config.controls.nameplate}, ` +
+        `ir=${this.config.controls.irLight}, volume=${this.config.controls.volume}, ` +
+        `debug=${this.config.debug})`
     );
   }
 
@@ -321,6 +347,7 @@ class DahuaVtoAccessory {
         }
 
         this.unlocking = true;
+        this._ignoreLockCloseUntil = Date.now() + 2000;
         try {
           await this.dahua.openDoor(this.config.dahua.doorChannel);
           this.currentState = Characteristic.LockCurrentState.UNSECURED;
@@ -330,10 +357,14 @@ class DahuaVtoAccessory {
             clearTimeout(this.lockTimeout);
           }
           this.lockTimeout = setTimeout(() => {
+            this.lockTimeout = null;
+            this.unlocking = false;
+            if (this._deviceLockOpen) {
+              return;
+            }
             this.targetState = Characteristic.LockTargetState.SECURED;
             this.currentState = Characteristic.LockCurrentState.SECURED;
             pushLockState(this.targetState, this.currentState);
-            this.unlocking = false;
             this.log.info("Door re-secured");
           }, this.config.dahua.unlockSeconds * 1000);
         } catch (err) {
@@ -381,6 +412,322 @@ class DahuaVtoAccessory {
         /* ignore */
       }
     }
+
+    if (this.config.sensors.door) {
+      this.doorService =
+        this.accessory.getServiceById(Service.ContactSensor, "door") ||
+        this.accessory.getService("Door") ||
+        this.accessory.addService(Service.ContactSensor, "Door", "door");
+      this.doorService.updateCharacteristic(
+        Characteristic.ContactSensorState,
+        Characteristic.ContactSensorState.CONTACT_DETECTED
+      );
+      try {
+        doorbellService?.addLinkedService(this.doorService);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  _setupControls() {
+    const { Service, Characteristic } = this.hap;
+    const doorbellService = this.accessory.getService(Service.Doorbell);
+    const link = (service) => {
+      try {
+        doorbellService?.addLinkedService(service);
+      } catch {
+        /* already linked */
+      }
+    };
+
+    if (this.config.controls.silent) {
+      this.silentService =
+        this.accessory.getServiceById(Service.Switch, "silent") ||
+        this.accessory.getService("Silent") ||
+        this.accessory.addService(Service.Switch, "Silent", "silent");
+      link(this.silentService);
+      this.silentService
+        .getCharacteristic(Characteristic.On)
+        .onGet(() => this._silent)
+        .onSet(async (value) => {
+          const on = Boolean(value);
+          await this._writeConfig({ "Sound.SilentMode": on }, "Silent mode");
+          this._silent = on;
+          this.log.info(`Silent mode ${on ? "on" : "off"}`);
+        });
+    }
+
+    if (this.config.controls.nameplate) {
+      this.nameplateService =
+        this.accessory.getServiceById(Service.Lightbulb, "nameplate") ||
+        this.accessory.getService("Nameplate") ||
+        this.accessory.addService(Service.Lightbulb, "Nameplate", "nameplate");
+      link(this.nameplateService);
+      // On forces SignLight Mode=On. Off returns to Auto so a scene does not
+      // leave the nameplate permanently dark (this VTO ships in Auto).
+      this.nameplateService
+        .getCharacteristic(Characteristic.On)
+        .onGet(() => this._nameplateOn)
+        .onSet(async (value) => {
+          const on = Boolean(value);
+          const mode = on ? "On" : "Auto";
+          await this._writeConfig({ "SignLight[0].Mode": mode }, "Nameplate");
+          this._nameplateOn = on;
+          this.log.info(`Nameplate ${mode}`);
+        });
+    }
+
+    if (this.config.controls.irLight) {
+      this.irService =
+        this.accessory.getServiceById(Service.Lightbulb, "ir") ||
+        this.accessory.getService("IR Light") ||
+        this.accessory.addService(Service.Lightbulb, "IR Light", "ir");
+      link(this.irService);
+      this.irService
+        .getCharacteristic(Characteristic.On)
+        .onGet(() => this._irOn)
+        .onSet(async (value) => {
+          const on = Boolean(value);
+          await this._writeConfig({ "FlashLight.Enable": on }, "IR light");
+          this._irOn = on;
+          this.log.info(`IR light ${on ? "on" : "off"}`);
+        });
+      const brightness = this._ensureChar(this.irService, Characteristic.Brightness);
+      brightness
+        .onGet(() => this._irBrightness)
+        .onSet(async (value) => {
+          const level = clampPercent(value);
+          await this._writeConfig({ "FlashLight.Brightness": level }, "IR brightness");
+          this._irBrightness = level;
+          this.log.info(`IR brightness ${level}`);
+        });
+    }
+
+    if (this.config.controls.volume) {
+      const speaker =
+        this.accessory.getService(Service.Speaker) ||
+        this.accessory.addService(Service.Speaker, "Speaker", "speaker");
+      const mic =
+        this.accessory.getService(Service.Microphone) ||
+        this.accessory.addService(Service.Microphone, "Microphone", "microphone");
+      this._bindVolume(speaker, "AudioOutputVolume[0]", "_speakerVolume", "Speaker");
+      this._bindVolume(mic, "AudioInputVolume[0]", "_micVolume", "Microphone");
+    }
+  }
+
+  _bindVolume(service, configKey, cacheKey, label) {
+    const { Characteristic } = this.hap;
+    const volume = this._ensureChar(service, Characteristic.Volume);
+    volume
+      .onGet(() => this[cacheKey])
+      .onSet(async (value) => {
+        const level = clampPercent(value);
+        await this._writeConfig({ [configKey]: level }, label);
+        this[cacheKey] = level;
+        this.log.info(`${label} volume ${level}`);
+      });
+  }
+
+  _ensureChar(service, characteristic) {
+    if (typeof service.testCharacteristic === "function" && !service.testCharacteristic(characteristic)) {
+      return service.addCharacteristic(characteristic);
+    }
+    return service.getCharacteristic(characteristic);
+  }
+
+  async _writeConfig(pairs, label) {
+    try {
+      await this.dahua.setConfig(pairs);
+    } catch (err) {
+      this.log.error(`${label}: ${err.message}`);
+      const { HapStatusError, HAPStatus } = this.hap;
+      if (HapStatusError && HAPStatus) {
+        throw new HapStatusError(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+      }
+      throw err;
+    }
+  }
+
+  _startStatusPoll() {
+    if (this._pollTimer || this._stopped) {
+      return;
+    }
+    const tick = () => {
+      this._pollStatus().catch((err) => this.log.debug(`Status poll: ${err.message}`));
+    };
+    tick();
+    this._pollTimer = setInterval(tick, this.config.sensors.pollMs);
+  }
+
+  async _pollStatus() {
+    if (this._stopped || this._polling) {
+      return;
+    }
+    this._polling = true;
+    try {
+      const channel = this.config.dahua.doorChannel;
+      const jobs = [this.dahua.getLockStatus(channel)];
+      if (this.config.sensors.door) {
+        jobs.push(this.dahua.getDoorStatus(channel));
+      }
+      const [lockResult, doorResult] = await Promise.allSettled(jobs);
+      if (this._stopped) {
+        return;
+      }
+      if (lockResult.status === "fulfilled") {
+        this._applyLockStatus(lockResult.value);
+      } else {
+        this.log.debug(`Lock status: ${lockResult.reason?.message || lockResult.reason}`);
+      }
+      if (doorResult && doorResult.status === "fulfilled") {
+        this._applyDoorStatus(doorResult.value);
+      } else if (doorResult && doorResult.status === "rejected") {
+        this.log.debug(`Door status: ${doorResult.reason?.message || doorResult.reason}`);
+      }
+    } finally {
+      this._polling = false;
+    }
+  }
+
+  _applyDoorStatus(status) {
+    if (!this.doorService || !status) {
+      return;
+    }
+    const open = status === "Open";
+    if (this._doorOpen === open) {
+      return;
+    }
+    this._doorOpen = open;
+    const { Characteristic } = this.hap;
+    this.doorService.updateCharacteristic(
+      Characteristic.ContactSensorState,
+      open
+        ? Characteristic.ContactSensorState.CONTACT_NOT_DETECTED
+        : Characteristic.ContactSensorState.CONTACT_DETECTED
+    );
+    this.log.info(`Door contact ${open ? "open" : "closed"}`);
+  }
+
+  /**
+   * Strike state from the VTO. A Close reading just after unlock is ignored
+   * so a stale poll does not snap the lock shut before the strike opens.
+   */
+  _applyLockStatus(lock) {
+    if (!lock || !this.lockService) {
+      return;
+    }
+    const open = lock.status === "Open";
+    if (open) {
+      this._deviceLockOpen = true;
+    } else if (Date.now() < this._ignoreLockCloseUntil) {
+      return;
+    } else {
+      this._deviceLockOpen = false;
+    }
+    const { Characteristic } = this.hap;
+    const target = open
+      ? Characteristic.LockTargetState.UNSECURED
+      : Characteristic.LockTargetState.SECURED;
+    const current = open
+      ? Characteristic.LockCurrentState.UNSECURED
+      : Characteristic.LockCurrentState.SECURED;
+    if (this.targetState === target && this.currentState === current) {
+      return;
+    }
+    this.targetState = target;
+    this.currentState = current;
+    this.lockService.updateCharacteristic(Characteristic.LockTargetState, target);
+    this.lockService.updateCharacteristic(Characteristic.LockCurrentState, current);
+    if (!open) {
+      this.unlocking = false;
+      if (this.lockTimeout) {
+        clearTimeout(this.lockTimeout);
+        this.lockTimeout = null;
+      }
+      this.log.info("Door re-secured (device)");
+    } else {
+      this.log.info("Door unlocked (device)");
+    }
+  }
+
+  async _refreshControls() {
+    const { Characteristic } = this.hap;
+    const { lookupConfig } = require("./dahua/client");
+    const tasks = [];
+
+    if (this.config.controls.silent) {
+      tasks.push(
+        this.dahua.getConfig("Sound").then((props) => {
+          this._silent = lookupConfig(props, "SilentMode") === "true";
+          this.silentService?.updateCharacteristic(Characteristic.On, this._silent);
+          this.log.info(`Silent mode ${this._silent ? "on" : "off"}`);
+        })
+      );
+    }
+    if (this.config.controls.nameplate) {
+      tasks.push(
+        this.dahua.getConfig("SignLight").then((props) => {
+          const mode = lookupConfig(props, "SignLight[0].Mode") || lookupConfig(props, "Mode");
+          this._nameplateOn = String(mode).toLowerCase() === "on";
+          this.nameplateService?.updateCharacteristic(Characteristic.On, this._nameplateOn);
+          this.log.info(`Nameplate ${mode || "?"}`);
+        })
+      );
+    }
+    if (this.config.controls.irLight) {
+      tasks.push(
+        this.dahua.getConfig("FlashLight").then((props) => {
+          this._irOn = lookupConfig(props, "Enable") !== "false";
+          const brightness = Number(lookupConfig(props, "Brightness"));
+          if (Number.isFinite(brightness)) {
+            this._irBrightness = clampPercent(brightness);
+          }
+          this.irService?.updateCharacteristic(Characteristic.On, this._irOn);
+          this.irService
+            ?.getCharacteristic(Characteristic.Brightness)
+            ?.updateValue(this._irBrightness);
+          this.log.info(`IR light ${this._irOn ? "on" : "off"} brightness ${this._irBrightness}`);
+        })
+      );
+    }
+    if (this.config.controls.volume) {
+      tasks.push(
+        this.dahua.getConfig("AudioInputVolume").then((props) => {
+          const level = Number(lookupConfig(props, "AudioInputVolume[0]"));
+          if (!Number.isFinite(level)) {
+            return;
+          }
+          this._micVolume = clampPercent(level);
+          this.accessory
+            .getService(this.hap.Service.Microphone)
+            ?.getCharacteristic(Characteristic.Volume)
+            ?.updateValue(this._micVolume);
+          this.log.info(`Microphone volume ${this._micVolume}`);
+        })
+      );
+      tasks.push(
+        this.dahua.getConfig("AudioOutputVolume").then((props) => {
+          const level = Number(lookupConfig(props, "AudioOutputVolume[0]"));
+          if (!Number.isFinite(level)) {
+            return;
+          }
+          this._speakerVolume = clampPercent(level);
+          this.accessory
+            .getService(this.hap.Service.Speaker)
+            ?.getCharacteristic(Characteristic.Volume)
+            ?.updateValue(this._speakerVolume);
+          this.log.info(`Speaker volume ${this._speakerVolume}`);
+        })
+      );
+    }
+
+    const results = await Promise.allSettled(tasks);
+    for (const result of results) {
+      if (result.status === "rejected") {
+        this.log.warn(`Control read failed: ${result.reason?.message || result.reason}`);
+      }
+    }
   }
 
   /**
@@ -422,16 +769,21 @@ class DahuaVtoAccessory {
     this.lockService.updateCharacteristic(Characteristic.LockTargetState, this.targetState);
     this.lockService.updateCharacteristic(Characteristic.LockCurrentState, this.currentState);
     this.log.info(`Door unlocked (${source || "event"})`);
+    this._ignoreLockCloseUntil = Date.now() + 2000;
 
     if (this.lockTimeout) {
       clearTimeout(this.lockTimeout);
     }
     this.lockTimeout = setTimeout(() => {
+      this.lockTimeout = null;
+      this.unlocking = false;
+      if (this._deviceLockOpen) {
+        return;
+      }
       this.targetState = Characteristic.LockTargetState.SECURED;
       this.currentState = Characteristic.LockCurrentState.SECURED;
       this.lockService.updateCharacteristic(Characteristic.LockTargetState, this.targetState);
       this.lockService.updateCharacteristic(Characteristic.LockCurrentState, this.currentState);
-      this.unlocking = false;
       this.log.info("Door re-secured");
     }, this.config.dahua.unlockSeconds * 1000);
   }
@@ -530,6 +882,11 @@ class DahuaVtoAccessory {
   }
 
   teardown() {
+    this._stopped = true;
+    if (this._pollTimer) {
+      clearInterval(this._pollTimer);
+      this._pollTimer = null;
+    }
     try {
       this.dahua.stop();
     } catch {
@@ -546,6 +903,14 @@ class DahuaVtoAccessory {
     }
     this._sensorTimers.clear();
   }
+}
+
+function clampPercent(value) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, n));
 }
 
 module.exports = {

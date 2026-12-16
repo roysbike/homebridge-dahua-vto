@@ -1,8 +1,12 @@
-# homebridge-dahua-vto v1.0.10
+# homebridge-dahua-vto v1.0.11
 
 Homebridge plugin for **Dahua / Amcrest-compatible VTO** door stations.
 
 ## What's new
+
+### 1.0.11
+- Door contact and live lock state from the VTO
+- Silent switch, nameplate light, IR light, microphone and speaker volume
 
 ### 1.0.10
 - Node.js engines: `^22.12.0 || ^24.0.0 || ^26.0.0` (no startup warning on Node 26)

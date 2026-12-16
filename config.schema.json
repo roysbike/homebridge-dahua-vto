@@ -143,7 +143,45 @@
               "type": "integer",
               "default": 3000,
               "minimum": 500,
-              "maximum": 30000
+              "maximum": 30000,
+              "description": "How long the card and exit contacts stay open. The door contact follows the real door instead."
+            },
+            "doorSensor": {
+              "title": "Door contact",
+              "type": "boolean",
+              "default": true,
+              "description": "Contact «Door» from getDoorStatus. Stays open while the door is open. Lock state also follows getLockStatus."
+            },
+            "statusPollMs": {
+              "title": "Door/lock poll interval (ms)",
+              "type": "integer",
+              "default": 3000,
+              "minimum": 1000,
+              "maximum": 60000
+            },
+            "silentSwitch": {
+              "title": "Silent switch",
+              "type": "boolean",
+              "default": true,
+              "description": "Switch «Silent» writes Sound.SilentMode on the VTO."
+            },
+            "nameplateLight": {
+              "title": "Nameplate light",
+              "type": "boolean",
+              "default": true,
+              "description": "Light «Nameplate». On forces SignLight Mode=On. Off returns it to Auto."
+            },
+            "irLight": {
+              "title": "IR light",
+              "type": "boolean",
+              "default": true,
+              "description": "Light «IR Light» with brightness. On/off is FlashLight.Enable; brightness is FlashLight.Brightness. Photoresistor mode is left as-is."
+            },
+            "volumeControl": {
+              "title": "Volume sliders",
+              "type": "boolean",
+              "default": true,
+              "description": "Microphone volume is AudioInputVolume[0]. Speaker volume is AudioOutputVolume[0]."
             },
             "manufacturer": {
               "title": "Manufacturer override",

@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.11] — 2026-12-17
+
+- Door contact from `accessControl.cgi?action=getDoorStatus` (stays open while the door is open)
+- Lock state follows `getLockStatus` instead of only the unlock timer
+- Silent switch (`Sound.SilentMode`)
+- Nameplate light (`SignLight[0].Mode`: On, or Auto when turned off)
+- IR light with brightness (`FlashLight.Enable` / `FlashLight.Brightness`)
+- Microphone and speaker volume (`AudioInputVolume[0]`, `AudioOutputVolume[0]`)
+
+---
+
 ## [1.0.10] — 2026-12-17
 
 - Node engines: `^22.12.0 || ^24.0.0 || ^26.0.0` (Homebridge v2). Node 20 dropped; Node 26 added so the child bridge no longer warns on Node.js 26

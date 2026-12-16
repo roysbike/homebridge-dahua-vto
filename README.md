@@ -17,6 +17,8 @@ Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platfo
 - Door lock / unlock (`accessControl.cgi`)
 - Two-way audio (`audio.cgi` G.711A, Scrypted Amcrest-style)
 - **Card access** and **exit button** contact sensors (from CGI events)
+- **Door contact** (open while the door is open) and lock state from the VTO
+- **Silent** switch, **nameplate** light, **IR** light, microphone and speaker volume
 - Optional HomeKit Secure Video (HKSV, off by default)
 - **Debug logging** for testing other models and filing issues
 - Auto device identity from VTO: vendor (`getVendor`), model & serial (`getSystemInfo`), firmware (`getSoftwareVersion`)
@@ -82,7 +84,13 @@ Restart Homebridge, then configure the platform in the UI (or `config.json`). Th
 | `cardSensor` | `true` | Contact «Card Access» on card/fob |
 | `exitSensor` | `true` | Contact «Exit Button» |
 | `exitAlarmIndex` | `3` | AlarmLocal index for exit (VTO2111D/2211G) |
-| `sensorPulseMs` | `3000` | How long contact stays “open” |
+| `sensorPulseMs` | `3000` | How long card/exit contact stays “open” |
+| `doorSensor` | `true` | Contact «Door» from `getDoorStatus` (stays open while the door is open). Lock also follows `getLockStatus` |
+| `statusPollMs` | `3000` | How often door and lock status are read |
+| `silentSwitch` | `true` | Switch «Silent» → `Sound.SilentMode` |
+| `nameplateLight` | `true` | Light «Nameplate». On = `SignLight` Mode On. Off = Auto |
+| `irLight` | `true` | Light «IR Light» with brightness → `FlashLight` |
+| `volumeControl` | `true` | Microphone and speaker volume sliders |
 | `manufacturer` | auto | Override; empty = getVendor from VTO |
 | `model` | auto | Override; empty = deviceType from VTO |
 | `serialNumber` | auto | Override; empty = serial from getSystemInfo |

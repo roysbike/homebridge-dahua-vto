@@ -203,6 +203,84 @@ class DahuaClient extends EventEmitter {
   }
 
   /**
+   * Door leaf from the VTO door sensor.
+   * accessControl.cgi?action=getDoorStatus&channel=1 → Info.status=Open|Close
+   */
+  async getDoorStatus(channel = this.config.doorChannel) {
+    const ch = Number(channel) || 1;
+    const url = `${this.config.baseUrl}accessControl.cgi?action=getDoorStatus&channel=${ch}`;
+    const props = await this._cgiProps(url, "getDoorStatus");
+    const status = lookupConfig(props, "Info.status") || lookupConfig(props, "status");
+    if (/^open$/i.test(status)) {
+      return "Open";
+    }
+    if (/^close$/i.test(status)) {
+      return "Close";
+    }
+    throw new Error(`getDoorStatus: unexpected status ${status || "(empty)"}`);
+  }
+
+  /**
+   * Strike / lock module. status=Open|Close, onLineStatus=OnLine|OffLine.
+   */
+  async getLockStatus(channel = this.config.doorChannel) {
+    const ch = Number(channel) || 1;
+    const url = `${this.config.baseUrl}accessControl.cgi?action=getLockStatus&channel=${ch}`;
+    const props = await this._cgiProps(url, "getLockStatus");
+    const status = lookupConfig(props, "status");
+    const online = lookupConfig(props, "onLineStatus");
+    const normalized = /^open$/i.test(status) ? "Open" : /^close$/i.test(status) ? "Close" : "";
+    if (!normalized) {
+      throw new Error(`getLockStatus: unexpected status ${status || "(empty)"}`);
+    }
+    return {
+      status: normalized,
+      online: !online || /^online$/i.test(online),
+    };
+  }
+
+  async getConfig(name) {
+    const url =
+      `${this.config.baseUrl}configManager.cgi?action=getConfig` +
+      `&name=${encodeURIComponent(name)}`;
+    return this._cgiProps(url, `getConfig ${name}`);
+  }
+
+  /**
+   * configManager setConfig. Keys keep Dahua form, e.g. Sound.SilentMode, SignLight[0].Mode.
+   * Brackets are encoded — the VTO rejects a raw "[" in the URL.
+   */
+  async setConfig(pairs) {
+    const qs = Object.entries(pairs)
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+      .join("&");
+    const url = `${this.config.baseUrl}configManager.cgi?action=setConfig&${qs}`;
+    const res = await digestRequest(url, {
+      username: this.config.username,
+      password: this.config.password,
+      timeoutMs: 10000,
+    });
+    const body = String(res.body || "").trim();
+    if (res.statusCode < 200 || res.statusCode >= 300 || !/OK/i.test(body)) {
+      throw new Error(`setConfig failed: HTTP ${res.statusCode} ${body}`);
+    }
+    return body;
+  }
+
+  async _cgiProps(url, label) {
+    const res = await digestRequest(url, {
+      username: this.config.username,
+      password: this.config.password,
+      timeoutMs: 8000,
+    });
+    const body = String(res.body || "");
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw new Error(`${label}: HTTP ${res.statusCode} ${body.slice(0, 160)}`);
+    }
+    return parseDahuaKeyValues(body);
+  }
+
+  /**
    * Enable/disable MotionDetect via configManager setConfig (channel 0 = video channel).
    * Same CGI as:
    *   .../configManager.cgi?action=setConfig&MotionDetect[0].Enable=true
@@ -518,6 +596,7 @@ function buildDigestAuth({ challenge, method, url, username, password }) {
 module.exports = {
   DahuaClient,
   parseDahuaKeyValues,
+  lookupConfig,
   formatFirmware,
   isMotionStart,
   isMotionStop,
@@ -554,6 +633,24 @@ function isMotionStop(code, action) {
     return false;
   }
   return action === "Stop";
+}
+
+/** Find a Dahua key with or without the table. prefix. */
+function lookupConfig(props, key) {
+  if (!props) {
+    return undefined;
+  }
+  if (props[key] != null && props[key] !== "") {
+    return props[key];
+  }
+  const tail = `.${key}`;
+  for (const [raw, value] of Object.entries(props)) {
+    const norm = raw.replace(/^table\./, "");
+    if (norm === key || norm.endsWith(tail)) {
+      return value;
+    }
+  }
+  return undefined;
 }
 
 function parseDahuaKeyValues(body) {
