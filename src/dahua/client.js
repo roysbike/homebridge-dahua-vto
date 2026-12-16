@@ -6,6 +6,7 @@ const https = require("https");
 const { URL } = require("url");
 const crypto = require("crypto");
 const { digestRequest } = require("../util/digest");
+const { DhipEvents } = require("./dhip");
 
 /**
  * Dahua VTO client — CGI aligned with Scrypted Amcrest plugin:
@@ -17,6 +18,7 @@ const { digestRequest } = require("../util/digest");
  *   /cgi-bin/snapshot.cgi
  * events:
  *   /cgi-bin/eventManager.cgi?action=attach&codes=[All]
+ *   TCP 5000 eventManager.attach (same CallNoAnswered path as DahuaDoorbell2MQTT)
  */
 class DahuaClient extends EventEmitter {
   constructor(config, log) {
@@ -25,6 +27,8 @@ class DahuaClient extends EventEmitter {
     this.log = log;
     this._stopped = false;
     this._req = null;
+    this._dhip = null;
+    this._seenEvents = new Map();
     this._unlockUntil = new Map(); // channel -> timestamp
     this._unlockInflight = new Map();
   }
@@ -321,6 +325,12 @@ class DahuaClient extends EventEmitter {
   startEventStream() {
     this._stopped = false;
     this._connectEvents();
+    if (this.config.dhipEvents !== false) {
+      if (!this._dhip) {
+        this._dhip = new DhipEvents(this);
+      }
+      this._dhip.start();
+    }
   }
 
   stop() {
@@ -328,6 +338,9 @@ class DahuaClient extends EventEmitter {
     if (this._req) {
       this._req.destroy();
       this._req = null;
+    }
+    if (this._dhip) {
+      this._dhip.stop();
     }
   }
 
@@ -447,8 +460,38 @@ class DahuaClient extends EventEmitter {
       }
     }
 
-    const event = { Code: code, Action: action, Index: index, Data: data, raw: text };
-    this.log.debug(`Event ${code}/${action}` + (this.config.debug ? ` raw=${text}` : ""));
+    const event = { Code: code, Action: action, Index: index, Data: data, raw: text, source: "cgi" };
+    this._ingestEvent(event);
+  }
+
+  /**
+   * CGI and the TCP 5000 stream both deliver the same call.
+   * Keep the first copy inside a few seconds and drop the rest.
+   */
+  _ingestEvent(event) {
+    const callId = event?.Data?.CallID ?? "";
+    const key = `${event.Code}|${event.Action}|${event.Index}|${callId}`;
+    const now = Date.now();
+    const prev = this._seenEvents.get(key);
+    if (prev && now - prev < 3000) {
+      this.log.debug(`Event deduped ${event.Code}/${event.Action} (${event.source || "?"})`);
+      return;
+    }
+    this._seenEvents.set(key, now);
+    if (this._seenEvents.size > 80) {
+      for (const [seenKey, at] of this._seenEvents) {
+        if (now - at > 10000) {
+          this._seenEvents.delete(seenKey);
+        }
+      }
+    }
+    this._dispatchEvent(event);
+  }
+
+  _dispatchEvent(event) {
+    const { Code: code, Action: action, Data: data, Index: index } = event;
+    const via = event.source === "dhip" ? " binary" : "";
+    this.log.debug(`Event ${code}/${action}${via}` + (this.config.debug ? ` raw=${String(event.raw || "").slice(0, 500)}` : ""));
     this.emit("event", event);
 
     // Benign noise — acknowledge so debug is not flooded
@@ -535,7 +578,7 @@ class DahuaClient extends EventEmitter {
     // Help users testing other VTO models: surface unknown CGI codes when debug is on
     if (!handled && this.config.debug) {
       this.log.debug(
-        `Unhandled CGI event (please include in GitHub issue if ring/motion missing): ` +
+        `Unhandled event (please include in GitHub issue if ring/motion missing): ` +
           `${code}/${action} data=${JSON.stringify(data)}`
       );
     }

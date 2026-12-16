@@ -46,6 +46,8 @@ function normalizeDeviceConfig(raw) {
       doorChannel,
       unlockSeconds,
       eventCodes: raw.eventCodes || "All",
+      dhipEvents: raw.dhipEvents !== false,
+      dhipPort: Number(raw.dhipPort || 5000) || 5000,
       debug,
       // AlarmLocal index for exit button (VTO2111D / VTO2211G log: index=3)
       exitAlarmIndex: raw.exitAlarmIndex != null ? Number(raw.exitAlarmIndex) : 3,
@@ -841,7 +843,8 @@ class DahuaVtoAccessory {
         return;
       }
       this._lastDoorbellAt = now;
-      this.log.info(`Doorbell ring (${event?.Code || "unknown"})`);
+      const via = event?.source === "dhip" ? " via binary" : "";
+      this.log.info(`Doorbell ring (${event?.Code || "unknown"}${via})`);
       this.setMotion(true, "doorbell");
       try {
         this.controller.ringDoorbell();

@@ -12,7 +12,7 @@ Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platfo
 ## Features
 
 - Live camera (H.264 via ffmpeg)
-- Doorbell button notifications
+- Doorbell button notifications (HTTP event stream and the VTO binary stream on port 5000)
 - Motion sensor
 - Door lock / unlock (`accessControl.cgi`)
 - Two-way audio (`audio.cgi` G.711A, Scrypted Amcrest-style)
@@ -77,6 +77,7 @@ That is the whole setup. Two-way audio, the door contact, silent mode, lights an
 | `accessoryId` | `name` | Stable HomeKit UUID seed — do not change after pairing |
 | `motionTimeoutMs` | `10000` | Auto-clear motion |
 | `enableMotionDetect` | `true` | Auto-enable VTO MotionDetect via CGI at start |
+| `dhipEvents` | `true` | Also listen on TCP 5000 (`eventManager.attach`) for `CallNoAnswered`. Same call from both streams rings once |
 | `cardSensor` | `true` | Contact «Card Access» on card/fob |
 | `exitSensor` | `true` | Contact «Exit Button» |
 | `exitAlarmIndex` | `3` | AlarmLocal index for exit (VTO2111D/2211G) |

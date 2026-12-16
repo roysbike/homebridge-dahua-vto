@@ -114,6 +114,12 @@
               "type": "integer",
               "default": 10000
             },
+            "dhipEvents": {
+              "title": "Binary event stream (port 5000)",
+              "type": "boolean",
+              "default": true,
+              "description": "Also subscribe on the VTO private protocol (TCP 5000, eventManager.attach). This is how CallNoAnswered is delivered when the HTTP event stream misses it. Duplicate events from both streams are ignored."
+            },
             "enableMotionDetect": {
               "title": "Enable VTO MotionDetect on start",
               "type": "boolean",
@@ -261,6 +267,7 @@
                 "cameras[].sensorPulseMs",
                 "cameras[].statusPollMs",
                 "cameras[].enableMotionDetect",
+                "cameras[].dhipEvents",
                 "cameras[].motionTimeoutMs"
               ]
             },

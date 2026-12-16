@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.13] — 2026-12-17
+
+- Doorbell events also arrive on the VTO private protocol: TCP port 5000, `eventManager.attach` with `CallNoAnswered` (same path as DahuaDoorbell2MQTT)
+- HTTP CGI event stream stays. The same call from both streams is counted once
+- Advanced option `dhipEvents` (default on) turns the binary stream off
+
+---
+
 ## [1.0.12] — 2026-12-17
 
 - Settings form for Homebridge 2: name, IP, username and password on the main screen
