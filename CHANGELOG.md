@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.10] — 2026-12-17
+
+- Node engines: `^22.12.0 || ^24.0.0 || ^26.0.0` (Homebridge v2). Node 20 dropped; Node 26 added so the child bridge no longer warns on Node.js 26
+- Documented **VTO2111D-P-S2** as tested (firmware 4.500.0000000.8.R; same CGI identity and event API)
+
+---
+
 ## [1.0.9] — 2026-07-20
 
 - HomeKit identity from VTO API: **getVendor**, **getSystemInfo** (model, serial), **getSoftwareVersion** (real firmware string)

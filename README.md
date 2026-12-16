@@ -4,7 +4,7 @@ Homebridge plugin for **Dahua VTO** door stations (Amcrest-compatible CGI).
 
 | | |
 |---|---|
-| **Tested** | [DHI-VTO2211G-WP](https://www.dahuasecurity.com/) |
+| **Tested** | [DHI-VTO2211G-WP](https://www.dahuasecurity.com/), **VTO2111D-P-S2** |
 | **Expected** | VTO1201G and similar models with the same HTTP CGI / RTSP API |
 
 Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platform-template) with Homebridge UI settings (`config.schema.json`), aimed at [Verified By Homebridge](https://github.com/homebridge/verified) requirements.
@@ -24,7 +24,7 @@ Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platfo
 ## Requirements
 
 - [Homebridge](https://homebridge.io/) `^1.8` / `^2`
-- Node.js **20** / **22** / **24** (LTS: 22 & 24 for verification)
+- Node.js **22.12+** / **24** / **26** (Homebridge v2; Node 20 is not supported)
 - **ffmpeg with `libfdk_aac`** for talkback — recommended: [ffmpeg-for-homebridge](https://github.com/homebridge/ffmpeg-for-homebridge)
 - LAN access to the VTO (HTTP CGI + RTSP)
 
@@ -97,6 +97,7 @@ CGI API is shared across many Dahua / Amcrest door stations.
 | Model | Status |
 |---|---|
 | **DHI-VTO2211G-WP** | Tested |
+| **VTO2111D-P-S2** | Tested (firmware 4.500.0000000.8.R) |
 | **VTO1201G** and similar | Expected to work (same CGI) |
 | Other VTO / Amcrest intercoms | Likely — enable **Debug** and [open an issue](https://github.com/roysbike/homebridge-dahua-vto/issues) if something fails |
 

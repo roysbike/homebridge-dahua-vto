@@ -1,8 +1,12 @@
-# homebridge-dahua-vto v1.0.4
+# homebridge-dahua-vto v1.0.10
 
 Homebridge plugin for **Dahua / Amcrest-compatible VTO** door stations.
 
 ## What's new
+
+### 1.0.10
+- Node.js engines: `^22.12.0 || ^24.0.0 || ^26.0.0` (no startup warning on Node 26)
+- **VTO2111D-P-S2** listed as tested
 
 ### 1.0.4
 - Verified fix: `homebridge` is only in `devDependencies` (not `peerDependencies`)
@@ -27,13 +31,14 @@ Homebridge plugin for **Dahua / Amcrest-compatible VTO** door stations.
 | Model | Status |
 |---|---|
 | **DHI-VTO2211G-WP** | Tested |
+| **VTO2111D-P-S2** | Tested |
 | **VTO1201G** and similar | Expected (same CGI API) |
 | Other Dahua / Amcrest VTOs | Enable **Debug** and [open an issue](https://github.com/roysbike/homebridge-dahua-vto/issues) with logs |
 
 ## Requirements
 
 - Homebridge `^1.8` / `^2`
-- Node.js 20 / 22 / 24
+- Node.js 22.12+ / 24 / 26
 - [ffmpeg-for-homebridge](https://github.com/homebridge/ffmpeg-for-homebridge) (`libfdk_aac`) for talkback
 
 ## Install
