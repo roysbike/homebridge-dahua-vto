@@ -1,8 +1,11 @@
-# homebridge-dahua-vto v1.0.12
+# homebridge-dahua-vto v1.0.13
 
 Homebridge plugin for **Dahua / Amcrest-compatible VTO** door stations.
 
 ## What's new
+
+### 1.0.13
+- Optional doorbell listener on the VTO private protocol (TCP 5000, `eventManager.attach`). **Off by default** (`dhipEvents`). The HTTP event stream remains the doorbell path. The same call from both streams rings once.
 
 ### 1.0.12
 - Simpler Homebridge 2 settings: only name, IP and password up front. Other options stay under Advanced.
