@@ -1,5 +1,7 @@
 # homebridge-dahua-vto
 
+[![certified-by-homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-dahua-vto.json&style=flat&logo=homebridge&logoColor=white&label=)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
+
 Homebridge plugin for **Dahua VTO** door stations (Amcrest-compatible CGI).
 
 | | |
@@ -7,7 +9,7 @@ Homebridge plugin for **Dahua VTO** door stations (Amcrest-compatible CGI).
 | **Tested** | [DHI-VTO2211G-WP](https://www.dahuasecurity.com/), **VTO2111D-P-S2** |
 | **Expected** | VTO1201G and similar models with the same HTTP CGI / RTSP API |
 
-Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platform-template) with Homebridge UI settings (`config.schema.json`), aimed at [Verified By Homebridge](https://github.com/homebridge/verified) requirements.
+Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platform-template) with Homebridge UI settings (`config.schema.json`). [Certified by Homebridge](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge).
 
 ## Features
 
