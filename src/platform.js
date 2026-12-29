@@ -26,7 +26,7 @@ class DahuaVtoPlatform {
     this.accessories = [];
     this.controllers = [];
     this.debug = Boolean(this.config.debug);
-    this.logger = createLogger(log, this.debug);
+    this.logger = createLogger(log, this.debug, "", collectSecrets(this.config));
 
     // Not configured → do not start (install-only / empty platform).
     if (!config) {
@@ -159,6 +159,23 @@ class DahuaVtoPlatform {
       }
     }
   }
+}
+
+function collectSecrets(config) {
+  const secrets = [];
+  const add = (value) => {
+    const text = String(value || "");
+    if (text) {
+      secrets.push(text);
+    }
+  };
+  add(config?.password);
+  add(config?.rtspUrl);
+  for (const camera of Array.isArray(config?.cameras) ? config.cameras : []) {
+    add(camera?.password);
+    add(camera?.rtspUrl);
+  }
+  return secrets;
 }
 
 module.exports = {

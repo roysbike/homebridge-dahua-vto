@@ -153,10 +153,6 @@ async function startReturnAudio({
     env: process.env,
     stdio: ["pipe", "pipe", "pipe", "pipe"],
   });
-  ffReturn.stdin.write(sdp);
-  ffReturn.stdin.end();
-
-  const alawPipe = ffReturn.stdio[3];
 
   const cleanup = () => {
     if (closed) {
@@ -176,6 +172,18 @@ async function startReturnAudio({
     }
     talkback.stop().catch(() => {});
   };
+
+  ffReturn.on("error", (err) => {
+    log.warn(`Talkback ffmpeg failed: ${err.message}`);
+    cleanup();
+  });
+  ffReturn.stdin.on("error", (err) => {
+    log.debug(`Talkback ffmpeg stdin: ${err.message}`);
+  });
+  ffReturn.stdin.write(sdp);
+  ffReturn.stdin.end();
+
+  const alawPipe = ffReturn.stdio[3];
 
   const startPump = async () => {
     if (pumpStarted || closed) {

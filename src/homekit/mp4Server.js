@@ -3,6 +3,7 @@
 const { spawn } = require("child_process");
 const { once } = require("events");
 const { createServer } = require("net");
+const { redactSecrets } = require("../util/redact");
 
 /**
  * FFmpeg → fragmented MP4 over TCP (for HKSV).
@@ -31,12 +32,15 @@ class MP4StreamingServer {
     }
     const port = this.server.address().port;
     this.args.push(`tcp://127.0.0.1:${port}`);
-    this.log.debug(`HKSV ffmpeg ${this.ffmpegPath} ${this.args.join(" ")}`);
+    this.log.debug(`HKSV ffmpeg ${this.ffmpegPath} ${redactSecrets(this.args.join(" "))}`);
     this.child = spawn(this.ffmpegPath, this.args, {
       env: process.env,
       stdio: ["ignore", "ignore", "pipe"],
     });
-    this.child.stderr.on("data", (d) => this.log.debug(`HKSV ffmpeg: ${String(d).trim()}`));
+    this.child.on("error", (err) => {
+      this.log.warn(`HKSV ffmpeg failed: ${err.message}`);
+    });
+    this.child.stderr.on("data", (d) => this.log.debug(`HKSV ffmpeg: ${redactSecrets(String(d).trim())}`));
     this.child.on("exit", (code, signal) => {
       this.log.debug(`HKSV ffmpeg exit code=${code} signal=${signal}`);
     });

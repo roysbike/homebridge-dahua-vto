@@ -1,8 +1,14 @@
-# homebridge-dahua-vto v1.0.14
+# homebridge-dahua-vto v1.0.15
 
 Homebridge plugin for **Dahua / Amcrest-compatible VTO** door stations.
 
 ## What's new
+
+### 1.0.15
+- Homebridge stays up if live video or ffmpeg fails at start
+- Door and lock stay unknown / No Response until the VTO reports real status
+- Passwords and stream keys are hidden in logs
+- Failed unlock is shown as an error in Home
 
 ### 1.0.14
 - `package.json` declares `supports-hap` (HomeKit / HAP accessories). Required by current Homebridge plugin checks.

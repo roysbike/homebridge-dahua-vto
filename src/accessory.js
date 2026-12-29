@@ -94,7 +94,10 @@ class DahuaVtoAccessory {
     this.accessory = accessory;
     this.config = normalizeDeviceConfig(deviceConfig);
     this.hap = api.hap;
-    this.log = createLogger(log, this.config.debug, this.config.name);
+    this.log = createLogger(log, this.config.debug, this.config.name, [
+      this.config.dahua.password,
+      this.config.rtspUrl,
+    ]);
 
     const { Service, Characteristic, Categories } = this.hap;
     this.infoService = accessory.getService(Service.AccessoryInformation);
@@ -113,7 +116,9 @@ class DahuaVtoAccessory {
     this.lockTimeout = null;
     this.unlocking = false;
     this.targetState = Characteristic.LockTargetState.SECURED;
-    this.currentState = Characteristic.LockCurrentState.SECURED;
+    this.currentState = Characteristic.LockCurrentState.UNKNOWN;
+    this._lockStatusKnown = false;
+    this._doorStatusKnown = false;
     this._sensorTimers = new Map();
     this._lastDoorbellAt = 0;
     this._lastCardAt = 0;
@@ -331,6 +336,11 @@ class DahuaVtoAccessory {
       }, 150);
     };
 
+    lockService.updateCharacteristic(
+      Characteristic.LockCurrentState,
+      Characteristic.LockCurrentState.UNKNOWN
+    );
+
     lockService
       .getCharacteristic(Characteristic.LockCurrentState)
       .onGet(() => this.currentState);
@@ -372,9 +382,20 @@ class DahuaVtoAccessory {
         } catch (err) {
           this.unlocking = false;
           this.log.error(`Unlock failed: ${err.message}`);
-          this.targetState = Characteristic.LockTargetState.SECURED;
-          this.currentState = Characteristic.LockCurrentState.SECURED;
+          if (this._lockStatusKnown) {
+            this.targetState =
+              this.currentState === Characteristic.LockCurrentState.UNSECURED
+                ? Characteristic.LockTargetState.UNSECURED
+                : Characteristic.LockTargetState.SECURED;
+          } else {
+            this.currentState = Characteristic.LockCurrentState.UNKNOWN;
+          }
           pushLockState(this.targetState, this.currentState);
+          const { HapStatusError, HAPStatus } = this.hap;
+          if (HapStatusError && HAPStatus) {
+            throw new HapStatusError(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+          }
+          throw err;
         }
       });
   }
@@ -420,10 +441,17 @@ class DahuaVtoAccessory {
         this.accessory.getServiceById(Service.ContactSensor, "door") ||
         this.accessory.getService("Door") ||
         this.accessory.addService(Service.ContactSensor, "Door", "door");
-      this.doorService.updateCharacteristic(
-        Characteristic.ContactSensorState,
-        Characteristic.ContactSensorState.CONTACT_DETECTED
-      );
+      this.doorService
+        .getCharacteristic(Characteristic.ContactSensorState)
+        .onGet(() => {
+          if (!this._doorStatusKnown) {
+            const { HapStatusError, HAPStatus } = this.hap;
+            throw new HapStatusError(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+          }
+          return this._doorOpen
+            ? Characteristic.ContactSensorState.CONTACT_NOT_DETECTED
+            : Characteristic.ContactSensorState.CONTACT_DETECTED;
+        });
       try {
         doorbellService?.addLinkedService(this.doorService);
       } catch {
@@ -597,7 +625,9 @@ class DahuaVtoAccessory {
       return;
     }
     const open = status === "Open";
-    if (this._doorOpen === open) {
+    const first = !this._doorStatusKnown;
+    this._doorStatusKnown = true;
+    if (!first && this._doorOpen === open) {
       return;
     }
     this._doorOpen = open;
@@ -634,7 +664,9 @@ class DahuaVtoAccessory {
     const current = open
       ? Characteristic.LockCurrentState.UNSECURED
       : Characteristic.LockCurrentState.SECURED;
-    if (this.targetState === target && this.currentState === current) {
+    const first = !this._lockStatusKnown;
+    this._lockStatusKnown = true;
+    if (!first && this.targetState === target && this.currentState === current) {
       return;
     }
     this.targetState = target;

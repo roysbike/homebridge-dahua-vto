@@ -20,6 +20,7 @@ const {
 const { MP4StreamingServer } = require("./mp4Server");
 const { DahuaTalkback } = require("../dahua/talkback");
 const { startReturnAudio, bindUdp } = require("./returnAudio");
+const { redactSecrets } = require("../util/redact");
 
 const H264_PROFILES = ["baseline", "main", "high"];
 const H264_LEVELS = ["3.1", "3.2", "4.0"];
@@ -77,13 +78,25 @@ class VtoCameraDelegate {
     ];
     const ff = spawn(this.config.ffmpegPath, args, { env: process.env });
     const chunks = [];
+    let done = false;
+    const finish = (err, jpeg) => {
+      if (done) {
+        return;
+      }
+      done = true;
+      callback(err, jpeg);
+    };
+    ff.on("error", (err) => {
+      this.log.warn(`snapshot ffmpeg failed: ${err.message}`);
+      finish(err);
+    });
     ff.stdout.on("data", (c) => chunks.push(c));
-    ff.stderr.on("data", (d) => this.log.debug(`snapshot: ${String(d).trim()}`));
+    ff.stderr.on("data", (d) => this.log.debug(`snapshot: ${redactSecrets(String(d).trim())}`));
     ff.on("close", (code) => {
       if (code === 0 && chunks.length) {
-        callback(undefined, Buffer.concat(chunks));
+        finish(undefined, Buffer.concat(chunks));
       } else {
-        callback(new Error(`snapshot ffmpeg exit ${code}`));
+        finish(new Error(`snapshot ffmpeg exit ${code}`));
       }
     });
   }
@@ -273,36 +286,36 @@ class VtoCameraDelegate {
         (a ? ` + audio(codec=${a.codec} pt=${a.pt} rate=${a.sample_rate})` : "") +
         (this.twoWayAudio ? " + talkback" : "")
     );
-    this.log.debug(`ffmpeg video ${args.join(" ")}`);
+    this.log.debug(`ffmpeg video ${redactSecrets(args.join(" "))}`);
 
     const ffVideo = spawn(this.config.ffmpegPath, args, { env: process.env });
     let started = false;
-    const ack = () => {
-      if (!started) {
-        started = true;
-        callback();
+    const ack = (err) => {
+      if (started) {
+        return;
       }
+      started = true;
+      callback(err);
     };
     ffVideo.stderr.on("data", (d) => {
       const msg = String(d);
-      this.log.debug(msg.trim());
+      this.log.debug(redactSecrets(msg.trim()));
       if (/frame=|fps=|Output #0/.test(msg)) {
         ack();
       }
     });
     ffVideo.on("error", (err) => {
-      if (!started) {
-        callback(err);
-      }
+      this.log.warn(`ffmpeg video failed: ${err.message}`);
+      ack(err);
     });
     ffVideo.on("exit", (code, signal) => {
       if (!started) {
-        callback(new Error(`ffmpeg video exit ${code}/${signal}`));
+        ack(new Error(`ffmpeg video exit ${code}/${signal}`));
       } else if (code && code !== 255) {
         this.controller?.forceStopStreamingSession(sessionId);
       }
     });
-    setTimeout(ack, 1500);
+    setTimeout(() => ack(), 1500);
 
     // Reuse videoReturn from prepareStream for RTCP keepalive
     const socket = session.videoReturn;
@@ -369,9 +382,12 @@ class VtoCameraDelegate {
         ao.audioSrtp,
         `srtp://${session.address}:${session.audioPort}?rtcpport=${session.audioPort}&pkt_size=188`,
       ];
-      this.log.debug(`ffmpeg audio out ${audioArgs.join(" ")}`);
+      this.log.debug(`ffmpeg audio out ${redactSecrets(audioArgs.join(" "))}`);
       const ffAudio = spawn(this.config.ffmpegPath, audioArgs, { env: process.env });
-      ffAudio.stderr.on("data", (d) => this.log.debug(`audio-out: ${String(d).trim()}`));
+      ffAudio.on("error", (err) => {
+        this.log.warn(`audio-out ffmpeg failed: ${err.message}`);
+      });
+      ffAudio.stderr.on("data", (d) => this.log.debug(`audio-out: ${redactSecrets(String(d).trim())}`));
       ffAudio.on("exit", (code, signal) => {
         this.log.debug(`audio-out exit ${code}/${signal}`);
       });

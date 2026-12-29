@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.15] — 2026-12-29
+
+- Live view no longer calls the HomeKit callback twice if ffmpeg fails at start
+- Missing or invalid ffmpeg path is logged instead of stopping Homebridge
+- Lock stays unknown and the door stays No Response until the first real VTO status
+- Passwords, RTSP credentials and SRTP keys are hidden in normal and debug logs
+- Failed unlock is reported back to Home as an error
+
+---
+
 ## [1.0.14] — 2026-12-29
 
 - Declare HAP transport with the `supports-hap` keyword so Homebridge plugin checks pass
