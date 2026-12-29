@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.14] — 2026-12-29
+
+- Declare HAP transport with the `supports-hap` keyword so Homebridge plugin checks pass
+
+---
+
 ## [1.0.13] — 2026-12-17
 
 - Doorbell events also arrive on the VTO private protocol: TCP port 5000, `eventManager.attach` with `CallNoAnswered` (same path as DahuaDoorbell2MQTT)
