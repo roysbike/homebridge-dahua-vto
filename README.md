@@ -4,10 +4,26 @@
 
 Homebridge plugin for **Dahua VTO** door stations (Amcrest-compatible CGI).
 
-| | |
-|---|---|
-| **Tested** | [DHI-VTO2211G-WP](https://www.dahuasecurity.com/), **VTO2111D-P-S2** |
-| **Expected** | VTO1201G and similar models with the same HTTP CGI / RTSP API |
+<table width="100%">
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/models/vto2111d-p-s2.png" alt="Dahua VTO2111D-P-S2" width="180">
+      <br>
+      <strong>VTO2111D-P-S2</strong>
+      <br>
+      Tested
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/models/dhi-vto2211g-wp.png" alt="Dahua DHI-VTO2211G-WP" width="180">
+      <br>
+      <strong>DHI-VTO2211G-WP</strong>
+      <br>
+      Tested
+    </td>
+  </tr>
+</table>
+
+**Expected:** VTO1201G and similar models with the same HTTP CGI / RTSP API.
 
 Built as a [dynamic platform](https://developers.homebridge.io/#/#dynamic-platform-template) with Homebridge UI settings (`config.schema.json`). [Certified by Homebridge](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge).
 
@@ -103,10 +119,27 @@ If Home still shows the VTO **IP as serial** after update, remove the cached acc
 
 CGI API is shared across many Dahua / Amcrest door stations.
 
+<table width="100%">
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/models/vto2111d-p-s2.png" alt="Dahua VTO2111D-P-S2" width="180">
+      <br>
+      <strong>VTO2111D-P-S2</strong>
+      <br>
+      Tested · firmware 4.500.0000000.8.R
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/models/dhi-vto2211g-wp.png" alt="Dahua DHI-VTO2211G-WP" width="180">
+      <br>
+      <strong>DHI-VTO2211G-WP</strong>
+      <br>
+      Tested
+    </td>
+  </tr>
+</table>
+
 | Model | Status |
 |---|---|
-| **DHI-VTO2211G-WP** | Tested |
-| **VTO2111D-P-S2** | Tested (firmware 4.500.0000000.8.R) |
 | **VTO1201G** and similar | Expected to work (same CGI) |
 | Other VTO / Amcrest intercoms | Likely — enable **Debug** and [open an issue](https://github.com/roysbike/homebridge-dahua-vto/issues) if something fails |
 
