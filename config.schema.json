@@ -120,6 +120,17 @@
               "default": false,
               "description": "Off by default. Also subscribe on TCP 5000 (eventManager.attach) for the same CallNoAnswered events. Duplicate events from both streams are ignored."
             },
+            "ringChime": {
+              "title": "Play chime on the VTO speaker",
+              "type": "boolean",
+              "default": false,
+              "description": "Off by default. When the doorbell rings, play DoorBell_Christmas.wav on the VTO speaker. HomeKit notification sounds stay unchanged. Skipped in silent mode or during talkback."
+            },
+            "ringChimeFile": {
+              "title": "Custom chime WAV path",
+              "type": "string",
+              "description": "Optional. Absolute path to a G.711 A-law WAV, mono 8000 Hz. Empty uses the bundled Christmas chime."
+            },
             "enableMotionDetect": {
               "title": "Enable VTO MotionDetect on start",
               "type": "boolean",
@@ -268,6 +279,8 @@
                 "cameras[].statusPollMs",
                 "cameras[].enableMotionDetect",
                 "cameras[].dhipEvents",
+                "cameras[].ringChime",
+                "cameras[].ringChimeFile",
                 "cameras[].motionTimeoutMs"
               ]
             },

@@ -80,6 +80,8 @@ That is the whole setup. Two-way audio, the door contact, silent mode, lights an
 | `motionTimeoutMs` | `10000` | Auto-clear motion |
 | `enableMotionDetect` | `true` | Auto-enable VTO MotionDetect via CGI at start |
 | `dhipEvents` | `false` | Also listen on TCP 5000 (`eventManager.attach`) for `CallNoAnswered`. Same call from both streams rings once |
+| `ringChime` | `false` | Play the bundled Christmas WAV on the VTO speaker when the doorbell rings. Home notification sounds stay the same |
+| `ringChimeFile` | bundled | Optional path to another G.711 A-law WAV, mono 8000 Hz |
 | `cardSensor` | `true` | Contact «Card Access» on card/fob |
 | `exitSensor` | `true` | Contact «Exit Button» |
 | `exitAlarmIndex` | `3` | AlarmLocal index for exit (VTO2111D/2211G) |

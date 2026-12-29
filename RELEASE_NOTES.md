@@ -1,8 +1,11 @@
-# homebridge-dahua-vto v1.0.15
+# homebridge-dahua-vto v1.0.16
 
 Homebridge plugin for **Dahua / Amcrest-compatible VTO** door stations.
 
 ## What's new
+
+### 1.0.16
+- Optional chime on the VTO speaker when the doorbell rings (`ringChime`). Bundled file: `DoorBell_Christmas.wav`
 
 ### 1.0.15
 - Homebridge stays up if live video or ffmpeg fails at start

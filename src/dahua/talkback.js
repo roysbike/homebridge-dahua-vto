@@ -206,6 +206,43 @@ class DahuaTalkback {
     }
   }
 
+  /**
+   * Play a raw G.711 A-law buffer on the VTO speaker.
+   * Same 1024-byte / 8000 B/s pacing as live talkback.
+   */
+  async playAlaw(buffer, channel = this.config.doorChannel || 1) {
+    if (!buffer || !buffer.length) {
+      return 0;
+    }
+    await this.start(channel);
+    let offset = 0;
+    let t0 = 0;
+    try {
+      while (this._active && this._req && !this._req.destroyed && offset < buffer.length) {
+        const end = Math.min(offset + 1024, buffer.length);
+        const data = buffer.subarray(offset, end);
+        offset = end;
+        if (!t0) {
+          t0 = Date.now();
+        }
+        const due = t0 + (this._bytesSent / 8000) * 1000;
+        const wait = due - Date.now();
+        if (wait > 2) {
+          await sleep(wait);
+        }
+        if (!this._active || !this._req || this._req.destroyed) {
+          break;
+        }
+        this._req.write(data);
+        this._bytesSent += data.length;
+      }
+    } finally {
+      this.log.info(`Chime done, sent ${this._bytesSent} bytes`);
+      await this.stop();
+    }
+    return this._bytesSent;
+  }
+
   async stop() {
     this._active = false;
     if (this._abort) {

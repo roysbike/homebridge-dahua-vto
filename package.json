@@ -1,11 +1,11 @@
 {
   "name": "homebridge-dahua-vto",
   "displayName": "Homebridge Dahua VTO",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "Homebridge plugin for Dahua VTO door stations — camera, lock, doorbell, two-way audio and optional HKSV",
   "main": "index.js",
   "scripts": {
-    "test": "node -e \"require('./index.js'); const { redactSecrets } = require('./src/util/redact'); const sample = redactSecrets('rtsp://admin:secret@192.168.1.30/live -srtp_out_params abc123'); if (sample.includes('secret') || sample.includes('abc123')) { throw new Error('redact failed'); } console.log('ok');\""
+    "test": "node -e \"require('./index.js'); const { redactSecrets } = require('./src/util/redact'); const sample = redactSecrets('rtsp://admin:secret@192.168.1.30/live -srtp_out_params abc123'); if (sample.includes('secret') || sample.includes('abc123')) { throw new Error('redact failed'); } const { loadAlawWav, DEFAULT_CHIME } = require('./src/dahua/chime'); const alaw = loadAlawWav(DEFAULT_CHIME); if (alaw.length < 8000) { throw new Error('chime too short'); } console.log('ok');\""
   },
   "keywords": [
     "homebridge-plugin",

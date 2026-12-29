@@ -1,6 +1,7 @@
 "use strict";
 
 const { DahuaClient } = require("./dahua/client");
+const { loadAlawWav, resolveChimePath } = require("./dahua/chime");
 const { VtoCameraDelegate, buildDoorbellController } = require("./homekit/camera");
 const { createLogger } = require("./util/logger");
 
@@ -67,6 +68,8 @@ function normalizeDeviceConfig(raw) {
     },
     // Ensure VTO MotionDetect is on at plugin start (for walk-by / HKSV)
     enableMotionDetect: raw.enableMotionDetect !== false,
+    ringChime: raw.ringChime === true,
+    ringChimeFile: String(raw.ringChimeFile || "").trim(),
     hksv: {
       enabled: hksv,
       prebufferMs: Number(raw.hksvPrebufferMs || 4000),
@@ -135,6 +138,16 @@ class DahuaVtoAccessory {
     // Ignore a stale Close from getLockStatus right after we command an unlock.
     this._ignoreLockCloseUntil = 0;
     this._deviceLockOpen = false;
+    this._chimePlaying = false;
+    this._chimeAlaw = null;
+    if (this.config.ringChime) {
+      try {
+        this._chimeAlaw = loadAlawWav(resolveChimePath(this.config.ringChimeFile));
+        this.log.info(`Ring chime ready (${this._chimeAlaw.length} bytes)`);
+      } catch (err) {
+        this.log.warn(`Ring chime disabled: ${err.message}`);
+      }
+    }
 
     this.dahua = new DahuaClient(this.config.dahua, this.log);
     this.delegate = new VtoCameraDelegate({
@@ -883,6 +896,7 @@ class DahuaVtoAccessory {
       } catch (err) {
         this.log.warn(`ringDoorbell failed: ${err.message}`);
       }
+      this._playRingChime();
     });
 
     this.dahua.on("card", (event) => {
@@ -916,8 +930,43 @@ class DahuaVtoAccessory {
     });
   }
 
+  _playRingChime() {
+    if (!this._chimeAlaw) {
+      return;
+    }
+    if (this._silent) {
+      this.log.debug("Ring chime skipped: silent mode");
+      return;
+    }
+    const talkback = this.delegate?.talkback;
+    if (!talkback) {
+      return;
+    }
+    if (talkback.active || this._chimePlaying) {
+      this.log.debug("Ring chime skipped: speaker busy");
+      return;
+    }
+    this._chimePlaying = true;
+    talkback
+      .playAlaw(this._chimeAlaw, this.config.dahua.doorChannel)
+      .then((sent) => {
+        this.log.info(`Ring chime played (${sent} bytes)`);
+      })
+      .catch((err) => {
+        this.log.warn(`Ring chime failed: ${err.message}`);
+      })
+      .finally(() => {
+        this._chimePlaying = false;
+      });
+  }
+
   teardown() {
     this._stopped = true;
+    try {
+      this.delegate?.talkback?.stop();
+    } catch {
+      /* ignore */
+    }
     if (this._pollTimer) {
       clearInterval(this._pollTimer);
       this._pollTimer = null;

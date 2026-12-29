@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.16] — 2026-12-30
+
+- Optional ring chime: play a G.711 A-law WAV on the VTO speaker when the doorbell rings (`ringChime`, off by default)
+
+---
+
 ## [1.0.15] — 2026-12-29
 
 - Live view no longer calls the HomeKit callback twice if ffmpeg fails at start
